@@ -1283,7 +1283,7 @@ ${text}`);
                 </TouchableOpacity>
               </Pressable>
               <View style={[styles.drawerFooter, { paddingBottom: Math.max(insets.bottom, 16) }]}>
-                <Text style={[styles.drawerFooterText, { color: theme.textSub }]}>v1.4.49</Text>
+                <Text style={[styles.drawerFooterText, { color: theme.textSub }]}>v1.4.50</Text>
               </View>
             </Animated.View>
           </Pressable>
@@ -1476,7 +1476,7 @@ ${text}`);
         />
 
         <Modal visible={!!timeChangeItem} animationType="slide" transparent={false}>
-          <SafeAreaView style={[styles.timeModalSafe, { backgroundColor: theme.modalBg }]}>
+          <View style={[styles.timeModalSafe, { backgroundColor: theme.modalBg, paddingTop: insets.top }]}>
             <View style={styles.timeModalHeader}>
               <TouchableOpacity onPress={() => setTimeChangeItem(null)} style={styles.timeModalClose}>
                 <Ionicons name="close" size={26} color={theme.textMain} />
@@ -1508,7 +1508,7 @@ ${text}`);
                 }
               </TouchableOpacity>
             </View>
-          </SafeAreaView>
+          </View>
         </Modal>
 
         <Modal visible={isContactModalVisible || isNavModalVisible} transparent animationType="slide">
@@ -1831,7 +1831,7 @@ ${text}`);
         </Modal>
 
         <Modal visible={!!cancelItem} animationType="slide" transparent={false}>
-          <SafeAreaView style={[styles.timeModalSafe, { backgroundColor: theme.modalBg }]}>
+          <View style={[styles.timeModalSafe, { backgroundColor: theme.modalBg, paddingTop: insets.top }]}>
             <View style={styles.timeModalHeader}>
               <TouchableOpacity onPress={() => { setCancelItem(null); setCancelReason(''); }} style={styles.timeModalClose}>
                 <Ionicons name="chevron-back" size={26} color={theme.textMain} />
@@ -1940,7 +1940,7 @@ ${text}`);
                 }
               </TouchableOpacity>
             </View>
-          </SafeAreaView>
+          </View>
         </Modal>
 
 

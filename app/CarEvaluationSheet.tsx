@@ -400,6 +400,8 @@ function IssueVideoRecorderModal({
   maxSec?: number;
   guide?: string;
 }) {
+  // 전체화면 카메라라 노치 아래로 안내문을 내려야 한다
+  const insets = useSafeAreaInsets();
   const cameraRef = useRef<CameraView>(null);
   const [camPerm, requestCamPerm] = useCameraPermissions();
   const [micPerm, requestMicPerm] = useMicrophonePermissions();
@@ -479,7 +481,7 @@ function IssueVideoRecorderModal({
         {recording && (
           <View
             style={{
-              position: "absolute", top: 50, alignSelf: "center",
+              position: "absolute", top: insets.top + 12, alignSelf: "center",
               backgroundColor: "rgba(0,0,0,0.6)", paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20,
             }}
           >
@@ -616,6 +618,24 @@ export default function CarEvaluationSheet() {
   const [carEditNumber, setCarEditNumber] = useState("");
   const [carEditOwner, setCarEditOwner] = useState("");
   const [carEditModel, setCarEditModel] = useState("");
+
+  // "참고자료" — 접수 때 매물 링크(엔카 등)에서 받아둔 성능점검기록부·엔카진단.
+  //
+  // ⚠ 판매자 쪽이 신고해둔 기록이지 우리 진단 결과가 아니다. 현장에서 대조할 포인트를
+  // 미리 짚어주는 용도다 — 여기 "교환 없음"이라고 적혀 있어도 그대로 믿으면 안 된다.
+  // 기록에 없는 교환·누유를 잡아내는 게 검차다.
+  const [listingRef, setListingRef] = useState<any | null>(null);
+  const [listingRefVisible, setListingRefVisible] = useState(false);
+
+  useEffect(() => {
+    if (!requestId) return;
+    let cancelled = false;
+    fetch(`${API_BASE_URL}/external/request/${requestId}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((b) => { if (!cancelled && b?.listingData?.ok) setListingRef(b.listingData); })
+      .catch(() => { /* 참고자료가 없어도 진단은 그대로 진행한다 */ });
+    return () => { cancelled = true; };
+  }, [requestId]);
 
   // "상세정보"(제원/시세, EnCarAPI 연동) — 차종명으로 검색 → 등급 선택 → 실거래 비교매물.
   // 한번 등급을 고르면 이 예약(booking)에 고정 저장되어 다음에 다시 열어도 재검색 없이
@@ -2861,7 +2881,7 @@ export default function CarEvaluationSheet() {
           statusBarTranslucent
           onRequestClose={() => setPickerVisible(false)}
         >
-          <SafeAreaView style={{ flex: 1, backgroundColor: "#000" }}>
+          <View style={{ flex: 1, backgroundColor: "#000", paddingTop: insets.top }}>
             {/* 헤더 */}
             <View style={styles.pickerHeader}>
               <TouchableOpacity
@@ -3008,7 +3028,7 @@ export default function CarEvaluationSheet() {
                 </TouchableOpacity>
               </View>
             )}
-          </SafeAreaView>
+          </View>
         </Modal>
 
         <PhotoAnnotator
@@ -3079,6 +3099,15 @@ export default function CarEvaluationSheet() {
                     style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, backgroundColor: "#333" }}
                   >
                     <Text style={{ color: "#fff", fontSize: 12, fontWeight: "700" }}>매물보기</Text>
+                  </TouchableOpacity>
+                )}
+                {/* 받아둔 기록부가 있을 때만 — 없는데 버튼만 있으면 눌러보고 허탕친다 */}
+                {!!listingRef && (
+                  <TouchableOpacity
+                    onPress={() => setListingRefVisible(true)}
+                    style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, backgroundColor: "#2b4a7a" }}
+                  >
+                    <Text style={{ color: "#fff", fontSize: 12, fontWeight: "700" }}>참고자료</Text>
                   </TouchableOpacity>
                 )}
                 <TouchableOpacity
@@ -3156,9 +3185,135 @@ export default function CarEvaluationSheet() {
               </Modal>
             )}
 
+            {/* 매물 참고자료 — 현장에서 대조하라고 띄우는 "남의 기록" */}
+            <Modal
+              visible={listingRefVisible}
+              animationType="slide"
+              onRequestClose={() => setListingRefVisible(false)}
+            >
+              <View style={{ flex: 1, backgroundColor: "#000", paddingTop: insets.top }}>
+                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 14 }}>
+                  <Text style={{ color: "#fff", fontSize: 18, fontWeight: "bold" }}>매물 참고자료</Text>
+                  <TouchableOpacity onPress={() => setListingRefVisible(false)} style={{ padding: 4 }}>
+                    <Ionicons name="close" size={26} color="#fff" />
+                  </TouchableOpacity>
+                </View>
+
+                <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32 }}>
+                  {/* 경고를 맨 위에 둔다 — 아래 내용부터 읽고 믿어버리면 늦는다 */}
+                  <View style={{ backgroundColor: "#3a2a12", borderRadius: 10, padding: 12, marginBottom: 16 }}>
+                    <Text style={{ color: "#f0b429", fontSize: 12, fontWeight: "700", marginBottom: 4 }}>
+                      판매자가 신고한 기록입니다
+                    </Text>
+                    <Text style={{ color: "#d8c9a8", fontSize: 11, lineHeight: 17 }}>
+                      카비어 진단 결과가 아닙니다. 여기 &quot;없음&quot;이라고 적혀 있어도 현장에서 직접
+                      확인해주세요 — 기록에 없는 교환·누유를 잡아내는 것이 검차입니다.
+                    </Text>
+                  </View>
+
+                  {(() => {
+                    const insp = listingRef?.inspection;
+                    const diag = listingRef?.diagnosis;
+                    const parts = [...(insp?.outers ?? []), ...(insp?.inners ?? [])];
+                    const flags = [
+                      insp?.waterlog && "침수",
+                      (insp?.seriousTypes?.length ?? 0) > 0 && "중대사고 기록",
+                      insp?.recall && "리콜 대상",
+                      insp?.tuning && "튜닝",
+                    ].filter(Boolean) as string[];
+
+                    const Row = ({ l, v }: { l: string; v?: any }) => (
+                      <View style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 5 }}>
+                        <Text style={{ color: "#888", fontSize: 13 }}>{l}</Text>
+                        <Text style={{ color: "#fff", fontSize: 13, fontWeight: "600", flexShrink: 1, textAlign: "right" }}>
+                          {v || "-"}
+                        </Text>
+                      </View>
+                    );
+
+                    return (
+                      <>
+                        {flags.length > 0 ? (
+                          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 16 }}>
+                            {flags.map((f) => (
+                              <View key={f} style={{ backgroundColor: "#5a1f1f", paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 }}>
+                                <Text style={{ color: "#ff9b9b", fontSize: 12, fontWeight: "700" }}>{f}</Text>
+                              </View>
+                            ))}
+                          </View>
+                        ) : insp ? (
+                          <View style={{ backgroundColor: "#16351f", paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, alignSelf: "flex-start", marginBottom: 16 }}>
+                            <Text style={{ color: "#7ddfa0", fontSize: 12, fontWeight: "700" }}>침수·중대사고 기록 없음</Text>
+                          </View>
+                        ) : null}
+
+                        {insp ? (
+                          <>
+                            <Text style={{ color: "#fff", fontSize: 15, fontWeight: "bold", marginBottom: 6 }}>성능점검기록부</Text>
+                            <View style={{ backgroundColor: "#141414", borderRadius: 10, padding: 12, marginBottom: 16 }}>
+                              <Row l="VIN" v={insp.vin} />
+                              <Row l="기록부 주행거리" v={insp.mileage ? `${Number(insp.mileage).toLocaleString()}km` : null} />
+                              <Row l="발행일" v={insp.issueDate} />
+                              <Row l="상태 판정" v={insp.carState} />
+                              <Row l="보증" v={insp.guaranty} />
+                            </View>
+
+                            <Text style={{ color: "#fff", fontSize: 15, fontWeight: "bold", marginBottom: 6 }}>교환·판금 기록</Text>
+                            {parts.length === 0 ? (
+                              <Text style={{ color: "#7ddfa0", fontSize: 13, marginBottom: 16 }}>기록상 교환·판금 없음</Text>
+                            ) : (
+                              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 16 }}>
+                                {parts.map((p: any, i: number) => (
+                                  <View key={`${p.part}-${i}`} style={{ backgroundColor: "#4a2a16", paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}>
+                                    <Text style={{ color: "#ffb37a", fontSize: 12, fontWeight: "700" }}>
+                                      {p.part}{p.status ? ` (${p.status})` : ""}
+                                    </Text>
+                                  </View>
+                                ))}
+                              </View>
+                            )}
+
+                            {!!insp.comments && (
+                              <Text style={{ color: "#666", fontSize: 11, lineHeight: 17, marginBottom: 16 }}>{insp.comments}</Text>
+                            )}
+                          </>
+                        ) : (
+                          <Text style={{ color: "#666", fontSize: 13, marginBottom: 16 }}>
+                            이 매물은 성능점검기록부가 없습니다.
+                          </Text>
+                        )}
+
+                        {!!diag && (
+                          <>
+                            <Text style={{ color: "#fff", fontSize: 15, fontWeight: "bold", marginBottom: 6 }}>엔카진단</Text>
+                            {(diag.abnormal?.length ?? 0) === 0 ? (
+                              <Text style={{ color: "#7ddfa0", fontSize: 13 }}>
+                                전 항목 정상{diag.normalCount ? ` (${diag.normalCount}개 항목)` : ""}
+                              </Text>
+                            ) : (
+                              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                                {diag.abnormal.map((a: any, i: number) => (
+                                  <View key={`${a.name}-${i}`} style={{ backgroundColor: "#5a1f1f", paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}>
+                                    <Text style={{ color: "#ff9b9b", fontSize: 12, fontWeight: "700" }}>{a.name} · {a.result}</Text>
+                                  </View>
+                                ))}
+                              </View>
+                            )}
+                            {!!diag.comment && (
+                              <Text style={{ color: "#666", fontSize: 11, lineHeight: 17, marginTop: 8 }}>{diag.comment}</Text>
+                            )}
+                          </>
+                        )}
+                      </>
+                    );
+                  })()}
+                </ScrollView>
+              </View>
+            </Modal>
+
             {specModalVisible && (
               <Modal animationType="slide" onRequestClose={() => setSpecModalVisible(false)}>
-                <SafeAreaView style={{ flex: 1, backgroundColor: "#000" }}>
+                <View style={{ flex: 1, backgroundColor: "#000", paddingTop: insets.top }}>
                   <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 16 }}>
                     {specStep === "listings" ? (
                       <TouchableOpacity
@@ -3282,7 +3437,7 @@ export default function CarEvaluationSheet() {
                       </ScrollView>
                     </>
                   )}
-                </SafeAreaView>
+                </View>
               </Modal>
             )}
 
