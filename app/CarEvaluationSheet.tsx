@@ -870,6 +870,46 @@ export default function CarEvaluationSheet() {
       prev.includes(reason) ? prev.filter((r) => r !== reason) : [...prev, reason],
     );
 
+  /**
+   * 로드탁송 불가 체크 저장 — 확인사항의 체크 한 줄에서 바로 부른다.
+   *
+   * 체크하면 UNAVAILABLE, 풀면 AVAILABLE. 예전의 "조건부 가능"은 안 쓴다
+   * (현장에서 고를 게 많아 복잡하다는 피드백) — 이유는 사유 입력칸에 글로 적는다.
+   * 저장이 실패해도 화면은 되돌린다. 안 그러면 체크는 돼 있는데 서버엔 없는 상태가 된다.
+   */
+  const saveTransport = async (unavailable: boolean, note: string) => {
+    if (isViewMode) return;
+    const status: TransportStatus = unavailable ? "UNAVAILABLE" : "AVAILABLE";
+    const trimmed = unavailable ? note.trim() : "";
+    const prevStatus = transportStatus;
+    const prevNote = transportNote;
+
+    setTransportStatus(status);
+    setTransportReasons([]);
+    setTransportNote(trimmed);
+
+    if (isPractice) return; // 연습 모드는 서버에 아무것도 남기지 않는다
+
+    try {
+      const driverId = await AsyncStorage.getItem("driverId");
+      const res = await fetch(`${API_BASE_URL}/external/request/${requestId}/transport-status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ driverId, status, reasons: [], note: trimmed }),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        setTransportStatus(prevStatus);
+        setTransportNote(prevNote);
+        showAlert("저장 실패", body?.message || "탁송 가능 여부를 저장하지 못했습니다.");
+      }
+    } catch {
+      setTransportStatus(prevStatus);
+      setTransportNote(prevNote);
+      showAlert("저장 실패", "네트워크 상태를 확인한 뒤 다시 시도해주세요.");
+    }
+  };
+
   const saveTransportStatus = async () => {
     if (!draftTransport || transportSaving) return;
     const isConditional = draftTransport === "CONDITIONAL";
@@ -3110,12 +3150,8 @@ export default function CarEvaluationSheet() {
                     <Text style={{ color: "#fff", fontSize: 12, fontWeight: "700" }}>참고자료</Text>
                   </TouchableOpacity>
                 )}
-                <TouchableOpacity
-                  onPress={openSpecModal}
-                  style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, backgroundColor: "#333" }}
-                >
-                  <Text style={{ color: "#fff", fontSize: 12, fontWeight: "700" }}>상세정보</Text>
-                </TouchableOpacity>
+                {/* "상세정보"(제원/시세) 버튼은 뺐다 — 등급 고르고 차종 고르는 단계가
+                    현장에서 쓰기에 복잡하다는 피드백. 시세는 대시보드에서 본다. */}
               </View>
             </View>
 
@@ -3311,135 +3347,8 @@ export default function CarEvaluationSheet() {
               </View>
             </Modal>
 
-            {specModalVisible && (
-              <Modal animationType="slide" onRequestClose={() => setSpecModalVisible(false)}>
-                <View style={{ flex: 1, backgroundColor: "#000", paddingTop: insets.top }}>
-                  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 16 }}>
-                    {specStep === "listings" ? (
-                      <TouchableOpacity
-                        onPress={() =>
-                          showAlert("등급 재선택", "저장된 등급을 지우고 다시 검색할까요?", [
-                            { text: "취소", style: "cancel" },
-                            { text: "재선택", onPress: resetSpecSelection },
-                          ])
-                        }
-                        style={{ flexDirection: "row", alignItems: "center", padding: 4 }}
-                      >
-                        <Ionicons name="chevron-back" size={22} color="#fff" />
-                        <Text style={{ color: "#fff", fontSize: 13, marginLeft: 2 }}>재선택</Text>
-                      </TouchableOpacity>
-                    ) : <View style={{ width: 34 }} />}
-                    <TouchableOpacity onPress={() => setSpecModalVisible(false)} style={{ padding: 4 }}>
-                      <Ionicons name="close" size={26} color="#fff" />
-                    </TouchableOpacity>
-                  </View>
-
-                  {specStep === "search" ? (
-                    <>
-                      <Text style={{ color: "#fff", fontSize: 24, fontWeight: "bold", paddingHorizontal: 20, lineHeight: 32 }}>
-                        {carModel} 차량의{"\n"}등급을 선택해 주세요
-                      </Text>
-                      <ScrollView style={{ marginTop: 24 }}>
-                        {specLoading ? (
-                          <ActivityIndicator color="#fff" style={{ marginTop: 40 }} />
-                        ) : specMatches.length === 0 ? (
-                          <Text style={{ color: "#666", textAlign: "center", marginTop: 40 }}>
-                            일치하는 차종을 찾지 못했어요.
-                          </Text>
-                        ) : (
-                          specMatches.map((m, i) => (
-                            <TouchableOpacity
-                              key={i}
-                              onPress={() => selectSpecMatch(m)}
-                              style={{
-                                flexDirection: "row",
-                                justifyContent: "space-between",
-                                alignItems: "center",
-                                paddingHorizontal: 20,
-                                paddingVertical: 18,
-                                borderBottomWidth: 1,
-                                borderBottomColor: "#1a1a1a",
-                              }}
-                            >
-                              <View>
-                                <Text style={{ color: "#fff", fontSize: 16, fontWeight: "700" }}>
-                                  {m.manufacturer} {m.model}
-                                </Text>
-                                <Text style={{ color: "#888", fontSize: 13, marginTop: 4 }}>{m.badge}</Text>
-                              </View>
-                              <Text style={{ color: "#555", fontSize: 12 }}>매물 {m.count}건 ›</Text>
-                            </TouchableOpacity>
-                          ))
-                        )}
-                      </ScrollView>
-                    </>
-                  ) : (
-                    <>
-                      <Text style={{ color: "#fff", fontSize: 20, fontWeight: "bold", paddingHorizontal: 20 }}>
-                        {specSelected?.manufacturer} {specSelected?.model}
-                      </Text>
-                      <Text style={{ color: "#888", fontSize: 13, paddingHorizontal: 20, marginTop: 4 }}>
-                        {specSelected?.badge} · 실거래 비교매물
-                      </Text>
-                      <ScrollView style={{ marginTop: 20 }}>
-                        {specLoading ? (
-                          <ActivityIndicator color="#fff" style={{ marginTop: 40 }} />
-                        ) : specListings.length === 0 ? (
-                          <Text style={{ color: "#666", textAlign: "center", marginTop: 40 }}>
-                            비교할 매물을 찾지 못했어요.
-                          </Text>
-                        ) : (
-                          <>
-                            <PriceChart
-                              listings={specListings}
-                              targetMileage={parseInt(mileage.replace(/,/g, ""), 10) || undefined}
-                              subtitle={specSelected ? `${specSelected.manufacturer} ${specSelected.model} · ${specSelected.badge}` : undefined}
-                              depreciationPct={isAgentTier ? computeDamageDepreciationPct(checkedDamages) : undefined}
-                              flatDeductionWon={isAgentTier ? getFlatDeductionWon() : undefined}
-                              precise={isAgentTier}
-                            />
-                            {specListings.map((l) => (
-                            <View
-                              key={l.id}
-                              style={{
-                                flexDirection: "row",
-                                justifyContent: "space-between",
-                                alignItems: "center",
-                                paddingHorizontal: 20,
-                                paddingVertical: 16,
-                                borderBottomWidth: 1,
-                                borderBottomColor: "#1a1a1a",
-                              }}
-                            >
-                              {l.thumbnailUrl ? (
-                                <Image
-                                  source={{ uri: l.thumbnailUrl }}
-                                  style={{ width: 64, height: 48, borderRadius: 8, marginRight: 12, backgroundColor: "#1a1a1a" }}
-                                />
-                              ) : (
-                                <View style={{ width: 64, height: 48, borderRadius: 8, marginRight: 12, backgroundColor: "#1a1a1a" }} />
-                              )}
-                              <View style={{ flex: 1 }}>
-                                <Text style={{ color: "#fff", fontSize: 14, fontWeight: "600" }} numberOfLines={1}>
-                                  {l.badge}
-                                </Text>
-                                <Text style={{ color: "#888", fontSize: 12, marginTop: 4 }}>
-                                  {l.year}년식 · {l.mileage?.toLocaleString()}km · {l.fuel}
-                                </Text>
-                              </View>
-                              <Text style={{ color: "#fff", fontSize: 16, fontWeight: "800" }}>
-                                {l.priceManwon?.toLocaleString()}만원
-                              </Text>
-                            </View>
-                            ))}
-                          </>
-                        )}
-                      </ScrollView>
-                    </>
-                  )}
-                </View>
-              </Modal>
-            )}
+            {/* 제원·시세 모달(상세정보)은 제거했다 — 등급/차종을 고르는 단계가
+                현장에서 쓰기에 복잡하다는 평가사 피드백. 시세는 대시보드에서 본다. */}
 
             {!isViewMode && failedUploads.length > 0 && (
               <TouchableOpacity
@@ -3752,34 +3661,9 @@ export default function CarEvaluationSheet() {
             <View style={styles.grayDivider} />
 
             {/* ═══ 4. 확인사항 ════════════════════════════════════════════════ */}
-            <View style={[styles.sectionHeader, { flexDirection: "row", alignItems: "center", justifyContent: "space-between" }]}>
+            <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>확인사항</Text>
-              {/* 탁송 가능 여부 — 읽기전용 모드에선 아래 상태 줄로만 보여준다 */}
-              {!isViewMode && (
-                <TouchableOpacity onPress={openTransportModal} style={{ padding: 4 }} hitSlop={10}>
-                  <Ionicons name="ellipsis-vertical" size={22} color="#888" />
-                </TouchableOpacity>
-              )}
             </View>
-
-            {/* 표시해둔 탁송 상태 — 아직 표시 안 했으면 아무것도 안 뜬다 */}
-            {transportStatus && (
-              <TouchableOpacity
-                style={styles.transportRow}
-                onPress={isViewMode ? undefined : openTransportModal}
-                activeOpacity={isViewMode ? 1 : 0.7}
-              >
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.transportLabel}>{TRANSPORT_LABEL[transportStatus]}</Text>
-                  {transportStatus === "CONDITIONAL" && (transportReasons.length > 0 || !!transportNote) && (
-                    <Text style={styles.transportReasonText}>
-                      {[...transportReasons, transportNote].filter(Boolean).join(" · ")}
-                    </Text>
-                  )}
-                </View>
-                {!isViewMode && <Ionicons name="chevron-forward" size={20} color="#555" />}
-              </TouchableOpacity>
-            )}
 
             {[
               {
@@ -3813,7 +3697,22 @@ export default function CarEvaluationSheet() {
                     },
                   ]
                 : []),
-            ].map((item, idx) => (
+              // 로드탁송 불가 — 예전엔 "확인사항" 헤더의 ⋮에서 가능/조건부/불가를 골랐는데,
+              // 현장에서 쓰기 복잡하다고 해서 다른 확인사항과 같은 체크 한 줄로 바꿨다.
+              // 체크하면 서버에 UNAVAILABLE, 풀면 AVAILABLE로 바로 저장된다(사유는 입력 끝낼 때).
+              {
+                label: "로드탁송 불가",
+                state: transportStatus === "UNAVAILABLE",
+                setState: (next: boolean) => saveTransport(next, transportNote),
+                val: transportNote,
+                setVal: setTransportNote,
+                onBlur: () => {
+                  if (transportStatus === "UNAVAILABLE") saveTransport(true, transportNote);
+                },
+                placeholder: "탁송이 안 되는 이유 (예: 배터리 방전, 시동 불량, 브레이크 이상)",
+                photoKey: "transport",
+              },
+            ].map((item: any, idx) => (
               <View key={idx}>
                 <TouchableOpacity
                   style={styles.toggleRow}
@@ -3851,6 +3750,7 @@ export default function CarEvaluationSheet() {
                         multiline
                         value={item.val}
                         onChangeText={item.setVal}
+                        onBlur={item.onBlur}
                         onContentSizeChange={(e) => {
                           const h = e?.nativeEvent?.contentSize?.height;
                           if (h != null) {
