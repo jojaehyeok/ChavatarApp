@@ -99,7 +99,7 @@ function buildMapHtml(markers: MarkerInfo[]): string {
     <div class="desc" id="errmsg">알 수 없는 오류</div>
     <div class="hint">
       카카오 개발자 콘솔 → 내 애플리케이션 → 플랫폼 → Web<br>
-      사이트 도메인에 <b>https://carvior.store</b> 등록 후 재시도
+      사이트 도메인에 <b>https://carvior.kr</b> 등록 후 재시도
     </div>
   </div>
   <script>
@@ -276,7 +276,7 @@ export default function KakaoMapScreen() {
       ) : (
         <WebView
           style={styles.webview}
-          source={{ html: buildMapHtml(markers), baseUrl: 'https://carvior.store' }}
+          source={{ html: buildMapHtml(markers), baseUrl: 'https://carvior.kr' }}
           javaScriptEnabled
           domStorageEnabled
           originWhitelist={['*']}

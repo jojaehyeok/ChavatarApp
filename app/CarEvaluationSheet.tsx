@@ -52,7 +52,7 @@ import { computePriceEstimate } from "../utils/priceEstimate";
 
 // ─── 상수 ─────────────────────────────────────────────────────────────────────
 const { width, height } = Dimensions.get("window");
-const API_BASE_URL = "https://carvior.store/api/v1";
+const API_BASE_URL = "https://carvior.kr/api/v1";
 const TILE_SIZE = 85;
 
 // 탁송 가능 여부 — 서버(bookings.transportStatus)와 같은 값을 쓴다

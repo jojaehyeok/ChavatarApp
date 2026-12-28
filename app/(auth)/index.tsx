@@ -10,7 +10,7 @@ import {
     TouchableOpacity, View
 } from 'react-native';
 
-const API_BASE_URL = 'https://carvior.store/api/v1';
+const API_BASE_URL = 'https://carvior.kr/api/v1';
 
 export default function LoadingLoginScreen() {
     const router = useRouter();

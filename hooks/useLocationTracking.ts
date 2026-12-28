@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as Location from 'expo-location';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const API = 'https://carvior.store/api/v1';
+const API = 'https://carvior.kr/api/v1';
 const INTERVAL_MS = 120_000; // 2분
 
 export type LocationStatus = 'idle' | 'requesting' | 'denied' | 'tracking' | 'error';

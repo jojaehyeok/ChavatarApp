@@ -19,7 +19,7 @@ import DraggableFlatList, { RenderItemParams, ScaleDecorator } from 'react-nativ
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 const { width, height } = Dimensions.get('window');
-const API_BASE_URL = 'https://carvior.store/api/v1';
+const API_BASE_URL = 'https://carvior.kr/api/v1';
 const TILE_SIZE = 85;
 
 const CATEGORIES = [

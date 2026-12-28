@@ -1,6 +1,6 @@
 // 차량명(제조사가 안 적혀있어도 모델명만으로) 브랜드를 추정하는 로직.
 // cavior 웹(lib/carBrand.ts)과 동일한 규칙 — 로고는 자체 호스팅 없이
-// carvior.store에 이미 있는 정적 파일(public/brand-logos)을 원격 이미지로 그대로 씀.
+// carvior.kr에 이미 있는 정적 파일(public/brand-logos)을 원격 이미지로 그대로 씀.
 export interface BrandRule {
   pattern: RegExp;
   slug: string;
@@ -38,8 +38,8 @@ export function detectBrand(text: string | null | undefined): BrandRule | null {
   return BRAND_RULES.find((r) => r.pattern.test(text)) ?? null;
 }
 
-// carvior.store에 배포된 정적 로고 파일 URL (앱 번들에 이미지 추가 없이 원격으로 사용)
+// carvior.kr에 배포된 정적 로고 파일 URL (앱 번들에 이미지 추가 없이 원격으로 사용)
 export function brandLogoUrl(text: string | null | undefined): string | null {
   const slug = detectBrand(text)?.slug;
-  return slug ? `https://carvior.store/brand-logos/${slug}.png` : null;
+  return slug ? `https://carvior.kr/brand-logos/${slug}.png` : null;
 }

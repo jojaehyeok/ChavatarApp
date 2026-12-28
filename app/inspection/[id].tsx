@@ -80,7 +80,7 @@ export default function InspectionDetailView() {
 
   const fetchDetail = async () => {
     try {
-      const res = await fetch(`https://carvior.store/api/v1/external/inspection/report/${id}`);
+      const res = await fetch(`https://carvior.kr/api/v1/external/inspection/report/${id}`);
       if (res.ok) {
         const json = await res.json();
         setData({
